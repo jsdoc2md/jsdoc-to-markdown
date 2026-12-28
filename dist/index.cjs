@@ -87,6 +87,17 @@ class JsdocToMarkdown {
    */
   async getTemplateData (options = {}) {
     const jsdocData = await this.getJsdocData(options);
+    // JSDoc serializes both NaN and null as null. Check the tag before jsdoc-parse drops the comment.
+    for (const { comment, params } of jsdocData) {
+      if (!params || !comment || !comment.includes('NaN')) continue
+      const tags = comment.split(/^(?:\/\*\*|[ \t]*\*)?[ \t]*@(?:param|arg|argument)\s+/im).slice(1);
+      if (tags.length !== params.length) continue
+      for (const [i, param] of params.entries()) {
+        if (param.defaultvalue !== null) continue
+        const match = tags[i].match(/^(?:\{[^}\n]*\}\s*)?(?:\[\s*)?([^\s=]+)\s*=\s*NaN(?=[\s\]]|\*\/|$)/);
+        if (match && match[1] === param.name) param.defaultvalue = 'NaN';
+      }
+    }
     return jsdocParse(jsdocData)
   }
 
