@@ -54,6 +54,42 @@ test.set('.render({ files, param-list-format: list })', function () {
     .then(result => a.ok(/- one/.test(result)))
 })
 
+test.set('.render({ source }) preserves NaN parameter defaults (#170)', async function () {
+  const source = `/**
+   * @param {number} arg1=-1.23 - First argument
+   * @param {number} arg2=Infinity - Second argument
+   * @param {number} arg3=NaN - Third argument
+   */
+  function example (arg1, arg2, arg3) {}`
+  const result = await jsdoc2md.render({ source, 'no-cache': true })
+  a.ok(result.includes('| arg1 | <code>number</code> | <code>-1.23</code> |'))
+  a.ok(result.includes('| arg2 | <code>number</code> | <code>Infinity</code> |'))
+  a.ok(result.includes('| arg3 | <code>number</code> | <code>NaN</code> |'))
+})
+
+test.set('.getTemplateData({ source }) distinguishes optional NaN from null', async function () {
+  const source = `/**
+   * @param {number} value=null - Compare with value=NaN
+   * @param {number} [ other = NaN ] - Optional argument
+   * @param {number} zero=0
+   * @param {boolean} flag=false
+   * @param {number} plain
+   */
+  function example (value, other, zero, flag, plain) {}`
+  const [doc] = await jsdoc2md.getTemplateData({ source, 'no-cache': true })
+  a.deepStrictEqual(doc.params.map(param => param.defaultvalue), [null, 'NaN', 0, false, undefined])
+})
+
+test.set('.getTemplateData({ source }) keeps defaults in order for repeated parameter names', async function () {
+  const source = `/**
+   * @param {number} [value=null] - First entry
+   * @param {number} [value=NaN] - Second entry
+   */
+  function example (value) {}`
+  const [doc] = await jsdoc2md.getTemplateData({ source, 'no-cache': true })
+  a.deepStrictEqual(doc.params.map(param => param.defaultvalue), [null, 'NaN'])
+})
+
 test.set('.getTemplateData({ files })', function () {
   return jsdoc2md.getTemplateData({ files: inputFile })
     .then(result => a.ok(result[0].id))
